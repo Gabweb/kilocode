@@ -28,6 +28,12 @@ export function parameterSchema(description: string) {
       description: `The working directory to run the command in. Defaults to the current directory. Use this instead of 'cd' commands.`,
     }),
     description: Schema.optional(Schema.String).annotate({ description }), // kilocode_change - description is optional
+    // kilocode_change start
+    escalate: Schema.optional(Schema.Boolean).annotate({
+      description:
+        "Only when the sandbox is active: set to true to request running this command outside the sandbox. Requires one-shot user approval. Use only after a command failed because of sandbox restrictions (e.g. network, writes outside the workspace) or when it obviously needs host access.",
+    }),
+    // kilocode_change end
   })
 }
 

@@ -37,7 +37,7 @@ const layer = Layer.mergeAll(
 
 type ScanRequest = Parameters<Tool.Context["ask"]>[0]
 
-async function scan(dir: string, command: string, shell: string, sandbox = false) {
+async function scan(dir: string, command: string, shell: string, sandbox = false, escalate = false) {
   const requests: ScanRequest[] = []
   const ctx = {
     sessionID: SessionID.make("ses_test"),
@@ -56,7 +56,7 @@ async function scan(dir: string, command: string, shell: string, sandbox = false
     provideInstance(dir)(
       Effect.gen(function* () {
         const permission = yield* ShellPermission
-        yield* permission.ask(ctx, { command, cwd: dir, shell, description: "test", escalate: sandbox })
+        yield* permission.ask(ctx, { command, cwd: dir, shell, description: "test", sandboxed: sandbox, escalate })
       }),
     ).pipe(Effect.provide(layer)),
   )
@@ -94,6 +94,25 @@ describe("shell permission scanner fails closed on unparsed commands", () => {
   test("does not escalate read-only Git commands when the session sandbox is enabled", async () => {
     await using tmp = await tmpdir({ git: true })
     const requests = await scan(tmp.path, "git remote -v && git stash list && git branch -v", "bash", true)
+    expect(requests).toEqual([])
+  })
+
+  test("sandboxed commands skip permission checks", async () => {
+    await using tmp = await tmpdir({ git: true })
+    expect(await scan(tmp.path, "npm install", "bash", true)).toEqual([])
+  })
+
+  test("requested escalation applies regular permissions plus a one-shot escalation ask", async () => {
+    await using tmp = await tmpdir({ git: true })
+    const requests = await scan(tmp.path, "npm install", "bash", true, true)
+    expect(requests.map((request) => request.permission)).toEqual(["bash", "sandbox_escalation"])
+    expect(requests[1]?.metadata?.reason).toBe("requested")
+    expect(requests[1]?.always).toEqual([])
+  })
+
+  test("escalation is ignored when the sandbox is off", async () => {
+    await using tmp = await tmpdir({ git: true })
+    const requests = await scan(tmp.path, "npm install", "bash", false, true)
     expect(requests.map((request) => request.permission)).toEqual(["bash"])
   })
 

@@ -368,7 +368,8 @@ type PermissionInput = {
   cwd: string
   shell: string
   description?: string
-  escalate?: boolean // kilocode_change
+  sandboxed?: boolean // kilocode_change
+  escalate?: boolean // kilocode_change - model requested to run this command outside the sandbox
 }
 
 export const ShellPermission = Effect.gen(function* () {
@@ -502,9 +503,12 @@ export const ShellPermission = Effect.gen(function* () {
           scan.access = "unknown"
         }
         const descriptor = yield* managed(tree.rootNode, input, instance, scan.dirs)
-        yield* ask(ctx, scan, input.command, metadata, descriptor, input.description)
+        // kilocode_change start - sandboxed commands skip permission checks; escalated
+        // commands leave the sandbox, so they get the regular permission flow plus a one-shot escalation ask
         const gitMutation = commands(tree.rootNode).some((node) => mutatesGit(node.text))
-        if (input.escalate && gitMutation) {
+        const escalate = input.sandboxed === true && (input.escalate === true || gitMutation)
+        if (!input.sandboxed || escalate) yield* ask(ctx, scan, input.command, metadata, descriptor, input.description)
+        if (escalate) {
           yield* ctx.ask({
             permission: "sandbox_escalation", // kilocode_change
             patterns: [input.command],
@@ -513,9 +517,11 @@ export const ShellPermission = Effect.gen(function* () {
               command: normalizeUrls(input.command),
               ...(input.description ? { description: input.description } : {}),
               sandboxEscalation: true,
+              reason: input.escalate ? "requested" : "git",
             },
           })
         }
+        // kilocode_change end
       }),
     )
   })
@@ -833,7 +839,8 @@ export const ShellTool = Tool.define(
                 cwd,
                 shell,
                 description: params.description,
-                escalate: sandboxed, // kilocode_change
+                sandboxed, // kilocode_change
+                escalate: params.escalate === true, // kilocode_change
               }) // kilocode_change
               const approved = ctx.extra?.["sandboxEscalation"] === true
               if (ctx.extra) ctx.extra["sandboxEscalation"] = false

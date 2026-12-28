@@ -12,6 +12,7 @@ ${commandSection}
 
 # Git and GitHub
 - When the sandbox is active, read-only Git commands can run normally. Mutating Git commands such as `git add`, `git commit`, `git merge`, `git checkout`, `git reset`, and `git stash` require a separate confirmation and run unsandboxed only for that command. The confirmation is always one-shot and cannot be saved as an always-allow rule.
+- When the sandbox is active, commands run inside it without permission prompts. If a command fails because of sandbox restrictions (network access, writes outside the workspace, access to system services), retry it with `escalate: true` to request running it unsandboxed. The user must approve each escalation, and regular command permissions apply to escalated commands. Do not escalate preemptively for commands that work inside the sandbox.
 - Only commit, amend, push, or create PRs when explicitly requested.
 - Before committing, inspect `git status`, `git diff`, and `git log --oneline -10`; stage only intended files and never commit secrets.
 - Write a concise commit message that matches the repo style.
