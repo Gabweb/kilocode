@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { NodeFileSystem } from "@effect/platform-node"
 import { Effect, FileSystem, Layer, Scope, Stream } from "effect"
+import { backendSupport } from "../src/backend"
 import { run } from "../src/context"
 import { layer } from "../src/filesystem"
 import { batchMutations, currentRunner, withRunner, type Runner } from "../src/mutation"
@@ -321,7 +322,7 @@ describe("sandbox FileSystem", () => {
     },
   )
 
-  test.skipIf(process.platform === "darwin" || process.platform === "linux")(
+  test.skipIf(backendSupport().available)(
     "fails closed when the OS backend is unavailable",
     async () => {
       await execute(

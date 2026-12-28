@@ -5,6 +5,7 @@ import { current } from "./context"
 import { assertProcessNetwork, networkEnvironment } from "./network"
 import type { Profile } from "./profile"
 import { seatbelt } from "./seatbelt"
+import { mxc } from "./mxc"
 import { currentProxy, type ProxyRuntime } from "./proxy"
 
 export interface Launch {
@@ -43,7 +44,7 @@ function select(): Backend {
     case "linux":
       return bubblewrap
     case "win32":
-      return unavailable("The Windows sandbox backend is not available")
+      return mxc
     default:
       return unavailable("No sandbox backend is available for this operating system")
   }

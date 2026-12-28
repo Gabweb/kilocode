@@ -22,7 +22,7 @@ export function configFeatures(
 ): Features {
   return {
     indexing: hasIndexingPlugin(config?.plugin ?? []),
-    sandboxControls: process.platform !== "win32",
+    sandboxControls: true,
     backgroundSubagents,
     speechToText: !remote,
   }

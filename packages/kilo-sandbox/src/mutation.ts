@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process"
-import { dirname, resolve } from "node:path"
+import { copyFileSync, existsSync, mkdirSync } from "node:fs"
+import { basename, dirname, join, resolve } from "node:path"
 import type { Writable } from "node:stream"
 import { finished } from "node:stream/promises"
 import { fileURLToPath } from "node:url"
@@ -18,6 +19,22 @@ function worker() {
     ? fileURLToPath(new URL(KILO_SANDBOX_MUTATION_WORKER_PATH, import.meta.url))
     : resolve(dirname(process.execPath), KILO_SANDBOX_MUTATION_WORKER_PATH)
   return { path, environment: { BUN_BE_BUN: "1" } }
+}
+
+// Bun cannot load scripts from directories that MXC grants read-only (EPERM while reading the
+// directory), so on Windows the worker runs from a copy in the sandbox's writable temp directory.
+// The copy is only ever executed inside the same sandbox, so tampering with it gains nothing.
+function stage(profile: Profile, file: string) {
+  const temp = profile.filesystem.temporaryDirectory
+  if (process.platform !== "win32" || !temp) return file
+  const dir = join(temp, "kilo-sandbox-worker")
+  mkdirSync(dir, { recursive: true })
+  // Development runs the TypeScript source, which imports the protocol module next to it.
+  for (const name of [basename(file), "mutation-protocol.ts"]) {
+    const source = join(dirname(file), name)
+    if (existsSync(source)) copyFileSync(source, join(dir, name))
+  }
+  return join(dir, basename(file))
 }
 
 function tag(code: string | undefined): PlatformError.SystemErrorTag {
@@ -149,9 +166,11 @@ export const mutate: Runner = (profile, request) =>
       const offline: Profile = { ...profile, network: { mode: "deny", allowedHosts: [] } }
       const launch = yield* confine(offline, {
         command: process.execPath,
-        args: [child.path],
+        args: [stage(profile, child.path)],
         cwd: process.cwd(),
-        environment: process.env,
+        // The worker variables go through confine too: the Windows backend carries the environment
+        // inside its request and does not inherit the spawn environment below.
+        environment: { ...process.env, ...child.environment },
       })
       const path = target(request)
       const result = yield* Effect.tryPromise({
